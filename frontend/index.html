@@ -29,7 +29,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet" />
   <!-- ?v= is bumped on each visual/behavioural release so returning
        visitors' browsers fetch the new assets instead of stale caches -->
-  <link rel="stylesheet" href="css/style.css?v=9" />
+  <link rel="stylesheet" href="css/style.css?v=10" />
 
   <script type="application/ld+json">
   {
@@ -42,6 +42,8 @@
   </script>
 </head>
 <body>
+
+  <a class="skip-link" href="#results">Skip to opportunities</a>
 
   <!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
   <header class="header">
@@ -94,12 +96,12 @@
       <aside class="sidebar">
         <div class="facet-group">
           <h2 class="facet-title">Type</h2>
-          <nav class="facet-list" id="topNav">
-            <button class="facet nav-pill active" data-type="">All <span class="facet-count" id="stat-total">—</span></button>
-            <button class="facet nav-pill facet-scholarship" data-type="scholarship">Scholarships <span class="facet-count" id="stat-scholarship">—</span></button>
-            <button class="facet nav-pill facet-fellowship" data-type="fellowship">Fellowships <span class="facet-count" id="stat-fellowship">—</span></button>
-            <button class="facet nav-pill facet-grant" data-type="grant">Grants <span class="facet-count" id="stat-grant">—</span></button>
-            <button class="facet nav-pill facet-job" data-type="job">Jobs <span class="facet-count" id="stat-job">—</span></button>
+          <nav class="facet-list" id="topNav" aria-label="Filter opportunities by type">
+            <button type="button" class="facet nav-pill active" data-type="" aria-pressed="true">All <span class="facet-count" id="stat-total">—</span></button>
+            <button type="button" class="facet nav-pill facet-scholarship" data-type="scholarship" aria-pressed="false">Scholarships <span class="facet-count" id="stat-scholarship">—</span></button>
+            <button type="button" class="facet nav-pill facet-fellowship" data-type="fellowship" aria-pressed="false">Fellowships <span class="facet-count" id="stat-fellowship">—</span></button>
+            <button type="button" class="facet nav-pill facet-grant" data-type="grant" aria-pressed="false">Grants <span class="facet-count" id="stat-grant">—</span></button>
+            <button type="button" class="facet nav-pill facet-job" data-type="job" aria-pressed="false">Jobs <span class="facet-count" id="stat-job">—</span></button>
           </nav>
         </div>
 
@@ -145,9 +147,10 @@
       </aside>
 
       <!-- Results -->
-      <section class="results">
+      <section class="results" id="results" aria-label="Opportunity listings" aria-busy="false" tabindex="-1">
         <div class="results-bar">
-          <p class="results-meta" id="resultsMeta"></p>
+          <p class="results-meta" id="resultsMeta" aria-live="polite" aria-atomic="true"></p>
+          <button type="button" class="btn-ghost clear-filters" id="clearFilters" hidden>Clear filters</button>
           <label class="sort-label">
             Sort
             <select id="sortSelect" class="fselect fselect-sm">
@@ -158,7 +161,7 @@
         </div>
 
         <!-- Loading -->
-        <div id="loading" class="loading" style="display:none">
+        <div id="loading" class="loading" style="display:none" role="status" aria-live="polite">
           <div class="spinner"></div>
           <p id="loadingMsg">Loading opportunities…</p>
         </div>
@@ -170,9 +173,9 @@
           <button class="btn-solid" id="emptyBtn">Find opportunities</button>
         </div>
 
-        <div id="listingsError" class="empty" style="display:none">
+        <div id="listingsError" class="empty" style="display:none" role="alert">
           <h3>Unable to load opportunities</h3>
-          <p>The server may still be starting. Try again in a moment.</p>
+          <p id="listingsErrorMessage">The listings service is temporarily unavailable. Please try again.</p>
           <button type="button" class="btn-solid" id="retryListings">Try again</button>
         </div>
 
@@ -226,6 +229,6 @@
   </footer>
 
   <script src="config.js"></script>
-  <script src="js/app.js?v=7"></script>
+  <script src="js/app.js?v=8"></script>
 </body>
 </html>

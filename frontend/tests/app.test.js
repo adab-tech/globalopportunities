@@ -30,6 +30,7 @@ describe('deadlineBadge', () => {
   const today = new Date();
   const isoInDays = (n) => {
     const d = new Date(today);
+    d.setHours(12, 0, 0, 0);
     d.setDate(d.getDate() + n);
     return d.toISOString().slice(0, 10);
   };
@@ -229,10 +230,78 @@ describe('loading opportunities', () => {
       await fetchOpportunities();
       expect(fetchMock).toHaveBeenCalledTimes(1);
       expect(listingsError.style.display).toBe('block');
+      expect(listingsErrorMessage.textContent).toContain('HTTP 404');
       expect(emptyState.style.display).toBe('none');
       expect(loading.style.display).toBe('none');
+      expect(results.getAttribute('aria-busy')).toBe('false');
     } finally {
       log.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps retrying temporary startup errors through the backend wake-up window', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({ ok: false, status: 503 })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: [{ id: 2, title: 'Recovered fellowship', opportunity_type: 'fellowship' }],
+          total: 1,
+          total_pages: 1,
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const pending = fetchOpportunities();
+      await vi.advanceTimersByTimeAsync(26_000);
+      await pending;
+
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      expect(grid.textContent).toContain('Recovered fellowship');
+      expect(listingsError.style.display).toBe('none');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('opportunity navigation', () => {
+  it('marks the selected category for assistive technology', () => {
+    syncNavPills('job');
+    const buttons = [...document.querySelectorAll('.nav-pill')];
+    expect(buttons.find(button => button.dataset.type === 'job').getAttribute('aria-pressed')).toBe('true');
+    expect(buttons.find(button => button.dataset.type === '').getAttribute('aria-pressed')).toBe('false');
+  });
+
+  it('clears search and facets together', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [], total: 0, total_pages: 1 }),
+    }));
+    state.type = 'job';
+    state.field = 'STEM';
+    state.location = 'Africa';
+    state.search = 'climate';
+    searchInput.value = 'climate';
+    $('fieldFilter').value = 'STEM';
+    $('locationFilter').value = 'Africa';
+    syncClearFilters();
+    expect($('clearFilters').hidden).toBe(false);
+
+    try {
+      await clearFilters();
+      expect(state).toMatchObject({ type: '', field: '', location: '', search: '', page: 1 });
+      expect(searchInput.value).toBe('');
+      expect($('fieldFilter').value).toBe('');
+      expect($('locationFilter').value).toBe('');
+      expect($('clearFilters').hidden).toBe(true);
+    } finally {
       vi.unstubAllGlobals();
     }
   });
@@ -255,6 +324,7 @@ describe('pagination click delegation (regression: CSP has no unsafe-inline)', (
 
     const nextBtn = [...pagination.querySelectorAll('.page-btn')]
       .find(b => b.textContent.includes('Next'));
+    window.scrollTo = vi.fn();
     nextBtn.click();
 
     expect(state.page).toBe(2);

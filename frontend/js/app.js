@@ -35,6 +35,8 @@ const loading     = $('loading');
 const loadingMsg  = $('loadingMsg');
 const emptyState  = $('emptyState');
 const listingsError = $('listingsError');
+const listingsErrorMessage = $('listingsErrorMessage');
+const results     = $('results');
 const pagination  = $('pagination');
 const resultsMeta = $('resultsMeta');
 const searchInput = $('searchInput');
@@ -106,12 +108,12 @@ function bindEvents() {
   /* Top nav pills */
   document.querySelectorAll('.nav-pill').forEach(btn => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('.nav-pill').forEach(b => b.classList.remove('active'));
-      btn.classList.add('active');
       state.type = btn.dataset.type;
       state.page = 1;
       if (state.type) trackEvent('filter_type', state.type);
+      syncNavPills(state.type);
       syncTypePills(state.type);
+      syncClearFilters();
       fetchOpportunities();
     });
   });
@@ -125,6 +127,7 @@ function bindEvents() {
       state.page = 1;
       if (state.type) trackEvent('filter_type', state.type);
       syncNavPills(state.type);
+      syncClearFilters();
       fetchOpportunities();
     });
   });
@@ -134,6 +137,7 @@ function bindEvents() {
     state.field = e.target.value;
     state.page = 1;
     if (state.field) trackEvent('filter_field', state.field);
+    syncClearFilters();
     fetchOpportunities();
   });
 
@@ -141,6 +145,7 @@ function bindEvents() {
     state.location = e.target.value;
     state.page = 1;
     if (state.location) trackEvent('filter_location', state.location);
+    syncClearFilters();
     fetchOpportunities();
   });
 
@@ -159,6 +164,7 @@ function bindEvents() {
     fetchStats();
     fetchOpportunities();
   });
+  $('clearFilters').addEventListener('click', clearFilters);
   $('closeModal').addEventListener('click', () => { modal.style.display = 'none'; });
 
   /* Save-opportunity modal, and apply-click tracking */
@@ -192,7 +198,27 @@ function doSearch() {
   state.search = searchInput.value.trim();
   state.page   = 1;
   if (state.search) trackEvent('search', state.search);
+  syncClearFilters();
   fetchOpportunities();
+}
+
+function clearFilters() {
+  state.type = '';
+  state.field = '';
+  state.location = '';
+  state.search = '';
+  state.page = 1;
+  searchInput.value = '';
+  $('fieldFilter').value = '';
+  $('locationFilter').value = '';
+  syncNavPills('');
+  syncTypePills('');
+  syncClearFilters();
+  return fetchOpportunities();
+}
+
+function syncClearFilters() {
+  $('clearFilters').hidden = !(state.type || state.field || state.location || state.search);
 }
 
 /* ==========================================================================
@@ -323,11 +349,13 @@ function onCopyEmail(e) {
 function syncTypePills(type) {
   document.querySelectorAll('.pill[data-filter="type"]').forEach(b => {
     b.classList.toggle('active', b.dataset.value === type);
+    b.setAttribute('aria-pressed', String(b.dataset.value === type));
   });
 }
 function syncNavPills(type) {
   document.querySelectorAll('.nav-pill').forEach(b => {
     b.classList.toggle('active', b.dataset.type === type);
+    b.setAttribute('aria-pressed', String(b.dataset.type === type));
   });
 }
 
@@ -391,7 +419,9 @@ function renderPageMeta(stats) {
 }
 
 async function fetchListings(url, signal) {
-  const retryDelays = [2000, 6000];
+  // Render's free tier can need a full minute to wake. Keep the listing
+  // request alive through that window instead of failing after 8 seconds.
+  const retryDelays = [2000, 4000, 8000, 12000, 16000, 20000];
   const retryStatuses = [502, 503, 504, 520, 521, 522, 523, 524];
 
   for (let attempt = 0; ; attempt++) {
@@ -417,7 +447,7 @@ async function fetchOpportunities() {
   listingsRequest?.abort();
   const request = new AbortController();
   listingsRequest = request;
-  const timeout = setTimeout(() => request.abort(), 65_000);
+  const timeout = setTimeout(() => request.abort(), 90_000);
   showLoading(true);
 
   const params = new URLSearchParams({ page: state.page, per_page: state.perPage });
@@ -437,6 +467,14 @@ async function fetchOpportunities() {
   } catch (err) {
     if (listingsRequest === request) {
       console.error(err);
+      if (listingsErrorMessage) {
+        const status = err?.message?.match(/\(HTTP (\d+)\)/)?.[1];
+        listingsErrorMessage.textContent = status
+          ? `The listings service returned an error (HTTP ${status}). Please try again.`
+          : err?.name === 'AbortError'
+            ? 'The listings service is taking longer than expected. Please try again.'
+            : 'We could not connect to the listings service. Check your connection and try again.';
+      }
       listingsError.style.display = 'block';
     }
   } finally {
@@ -629,6 +667,7 @@ let loadingMsgTimer = null;
  * as "broken", not "slow" — after 5s, explain what's actually happening. */
 function showLoading(on) {
   loading.style.display = on ? 'block' : 'none';
+  if (results) results.setAttribute('aria-busy', String(on));
   clearTimeout(loadingMsgTimer);
   if (on) {
     emptyState.style.display = 'none';

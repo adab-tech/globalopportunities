@@ -13,22 +13,31 @@ export const APP_HTML = `
   </div>
   <button id="scrapeBtn"></button>
 
-  <select id="fieldFilter"></select>
-  <select id="locationFilter"></select>
+  <nav>
+    <button class="nav-pill active" data-type="" aria-pressed="true">All</button>
+    <button class="nav-pill" data-type="scholarship" aria-pressed="false">Scholarships</button>
+    <button class="nav-pill" data-type="job" aria-pressed="false">Jobs</button>
+  </nav>
+  <select id="fieldFilter"><option value="">All fields</option><option>STEM</option></select>
+  <select id="locationFilter"><option value="">All locations</option><option>Africa</option></select>
   <select id="sortSelect"></select>
   <p id="pageMeta"></p>
 
+  <section id="results" aria-busy="false">
   <div id="loading" style="display:none"></div>
   <div id="emptyState" style="display:none">
     <p id="emptyMsg"></p>
     <button id="emptyBtn"></button>
   </div>
   <div id="listingsError" style="display:none">
+    <p id="listingsErrorMessage"></p>
     <button id="retryListings"></button>
   </div>
   <div id="grid"></div>
   <div id="pagination"></div>
   <p id="resultsMeta"></p>
+  <button id="clearFilters" hidden></button>
+  </section>
 
   <div id="modal" style="display:none">
     <button id="closeModal"></button>
