@@ -1,4 +1,5 @@
 import logging
+from datetime import UTC, datetime
 
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
@@ -22,6 +23,18 @@ def _scheduled_task():
         logger.info(f"Scheduled scrape done: {stats}")
     except Exception as exc:
         logger.error(f"Scheduled scrape error: {exc}")
+    finally:
+        db.close()
+
+
+def _scheduled_firecrawl_search():
+    logger.info("Scheduled official-source web discovery triggered.")
+    db = SessionLocal()
+    try:
+        stats = OpportunityScraper(db).discover_official_with_firecrawl()
+        logger.info("Official-source web discovery done: %s", stats)
+    except Exception:
+        logger.exception("Official-source web discovery error")
     finally:
         db.close()
 
@@ -88,6 +101,15 @@ def start_scheduler():
         replace_existing=True,
         misfire_grace_time=3600,
     )
+    if settings.FIRECRAWL_API_KEY:
+        _scheduler.add_job(
+            _scheduled_firecrawl_search,
+            trigger=IntervalTrigger(hours=settings.FIRECRAWL_SEARCH_INTERVAL_HOURS),
+            id="official_source_web_discovery",
+            replace_existing=True,
+            misfire_grace_time=3600,
+            next_run_time=datetime.now(UTC),
+        )
     _scheduler.start()
     logger.info(
         f"Scheduler running — scraping every {settings.SCRAPE_INTERVAL_HOURS}h, "

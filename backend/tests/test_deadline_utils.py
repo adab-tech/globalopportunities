@@ -38,6 +38,14 @@ class TestExtractDeadline:
         text = "This fellowship accepts applications on a rolling basis year-round."
         assert extract_deadline(text) == "Rolling"
 
+    def test_ongoing_deadline_is_reported_as_rolling(self):
+        assert extract_deadline("Deadline: Ongoing. Applications are open.") == "Rolling"
+
+    def test_ongoing_acceptance_is_reported_as_rolling(self):
+        assert extract_deadline(
+            "Applications are accepted on an ongoing basis."
+        ) == "Rolling"
+
     def test_no_date_or_rolling_signal_returns_none(self):
         text = "This is a wonderful opportunity for young professionals."
         assert extract_deadline(text) is None

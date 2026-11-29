@@ -2,9 +2,9 @@
  * Cloudflare Worker (with static assets) entry point.
  *
  * Lets the static frontend (served from Cloudflare's edge via the
- * `assets` binding in wrangler.jsonc) and the FastAPI backend on Render
+ * `assets` binding in wrangler.jsonc) and the FastAPI backend
  * share one origin from the browser's point of view. Without this,
- * putting the frontend on Workers/Pages while the API stayed on Render
+ * putting the frontend on Workers/Pages while the API stayed on another host
  * would put them on different domains — which breaks admin login
  * outright: admin.js sends every request with credentials:
  * 'same-origin' and the session cookie is SameSite=Strict, both of

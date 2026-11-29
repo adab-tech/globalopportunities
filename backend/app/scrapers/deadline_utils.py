@@ -41,6 +41,8 @@ _DEADLINE_PATTERNS = [
 _ROLLING_PATTERNS = [
     r"rolling\s+(?:basis|admission|deadline|applications?)",
     r"applications?\s+(?:are\s+)?open\s+year[\s-]round",
+    r"applications?\s+(?:are\s+)?accepted\s+on\s+an?\s+ongoing\s+basis",
+    r"deadline[:\s]+ongoing\b",
     r"no\s+fixed\s+deadline",
     r"until\s+(?:the\s+)?position\s+is\s+filled",
     r"deadline[:\s]+varying",

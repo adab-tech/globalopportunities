@@ -65,8 +65,8 @@ describe('deadlineBadge', () => {
     expect(deadlineBadge({ deadline: 'Rolling' }).cls).toBe('tag-deadline-rolling');
   });
 
-  it('falls back to "check listing" when nothing is known', () => {
-    expect(deadlineBadge({}).text).toBe('Check listing for deadline');
+  it('clearly identifies when no deadline is listed', () => {
+    expect(deadlineBadge({}).text).toBe('Deadline not listed — verify source');
   });
 });
 
@@ -215,6 +215,40 @@ describe('loading opportunities', () => {
 
       expect(fetchMock).toHaveBeenCalledTimes(2);
       expect(grid.textContent).toContain('Available fellowship');
+      expect(listingsError.style.display).toBe('none');
+    } finally {
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
+
+  it('retries rate-limited listings after the Retry-After delay', async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 429,
+        headers: new Headers({ 'Retry-After': '5' }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          data: [{ id: 3, title: 'Recovered grant', opportunity_type: 'grant' }],
+          total: 1,
+          total_pages: 1,
+        }),
+      });
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      const pending = fetchOpportunities();
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(1);
+      await pending;
+
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      expect(grid.textContent).toContain('Recovered grant');
       expect(listingsError.style.display).toBe('none');
     } finally {
       vi.unstubAllGlobals();

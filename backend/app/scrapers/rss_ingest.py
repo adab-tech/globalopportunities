@@ -133,11 +133,11 @@ class RssIngestor:
             or ""
         )
 
+        plain_description = _plain_text(raw_summary)
         opportunity_type = spec["opportunity_type"]
         if opportunity_type == "mixed":
-            opportunity_type = detect_opportunity_type(title)
+            opportunity_type = detect_opportunity_type(title, details=plain_description)
 
-        plain_description = _plain_text(raw_summary)
         deadline = extract_deadline(f"{title} {plain_description or ''}")
         field = spec.get("field")
         location = spec.get("location")

@@ -43,10 +43,10 @@
 # writes in app.js, just per-property assignments, which CSP style-src
 # doesn't govern anyway — but the attributes do).
 /
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-pDG7ywLQCTavmocE0AIF4eN7Dq/Ibx1SKkzQ6wMOiBg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-+0X2SFuzkEbyiPLUTAB0p3c+u5q2a2sdP4TVyTBGhnA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 /index.html
-  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-pDG7ywLQCTavmocE0AIF4eN7Dq/Ibx1SKkzQ6wMOiBg='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-+0X2SFuzkEbyiPLUTAB0p3c+u5q2a2sdP4TVyTBGhnA='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'
 
 # admin.html — same needs minus the JSON-LD block (it has none: config.js and
 # js/admin.js are both external <script src>, no inline script anywhere), so
