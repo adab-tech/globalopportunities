@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.database import get_db
 from app.models import Opportunity
 from app.schemas import (
@@ -134,7 +135,12 @@ def get_stats(db: Session = Depends(get_db)):
         fellowships=counts.get("fellowship", 0),
         grants=counts.get("grant", 0),
         jobs=counts.get("job", 0),
+        other=counts.get("other", 0),
         last_scraped=last_scraped,
+        scheduler_enabled=settings.ENABLE_SCHEDULER,
+        refresh_interval_hours=(
+            settings.SCRAPE_INTERVAL_HOURS if settings.ENABLE_SCHEDULER else None
+        ),
     )
 
 

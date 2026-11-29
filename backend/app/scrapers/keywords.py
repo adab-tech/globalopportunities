@@ -168,12 +168,29 @@ TYPE_KEYWORDS: dict[str, list[str]] = {
 }
 
 
-def detect_opportunity_type(text: str, default: str = "other") -> str:
-    """Classify free text (usually a title) into an opportunity type."""
-    text_lower = text.lower()
+def detect_opportunity_type(
+    text: str,
+    default: str = "other",
+    details: str | None = None,
+) -> str:
+    """Classify from a title and optional source description.
+
+    The title remains the primary signal, while feed descriptions can
+    disambiguate generic titles such as "Leadership Program".
+    """
+    title_lower = text.lower()
     for opp_type, kws in TYPE_KEYWORDS.items():
-        if any(kw in text_lower for kw in kws):
+        if any(kw in title_lower for kw in kws):
             return opp_type
+
+    details_lower = (details or "").lower()
+    detail_matches = [
+        opp_type
+        for opp_type, kws in TYPE_KEYWORDS.items()
+        if any(kw in details_lower for kw in kws)
+    ]
+    if len(detail_matches) == 1:
+        return detail_matches[0]
     return default
 
 

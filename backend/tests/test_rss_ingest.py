@@ -158,6 +158,11 @@ def _fake_mixed_feed():
                 link="https://example.org/mixed-scholarship",
                 summary="Covers tuition and stipend.",
             ),
+            SimpleNamespace(
+                title="Community Opportunity Program",
+                link="https://example.org/mixed-description-grant",
+                summary="Applications open for this community grant program.",
+            ),
         ],
     )
 
@@ -169,6 +174,7 @@ def test_mixed_feed_classifies_each_entry_by_title():
             "https://example.org/mixed-grant",
             "https://example.org/mixed-job",
             "https://example.org/mixed-scholarship",
+            "https://example.org/mixed-description-grant",
         ]
         db.query(Opportunity).filter(Opportunity.url.in_(urls)).delete(synchronize_session=False)
         db.commit()
@@ -185,7 +191,7 @@ def test_mixed_feed_classifies_each_entry_by_title():
             ]):
                 stats = RssIngestor(db).run(max_entries_per_feed=10)
 
-        assert stats["saved"] == 3
+        assert stats["saved"] == 4
         by_url = {
             row.url: row.opportunity_type
             for row in db.query(Opportunity).filter(Opportunity.url.in_(urls)).all()
@@ -193,5 +199,6 @@ def test_mixed_feed_classifies_each_entry_by_title():
         assert by_url["https://example.org/mixed-grant"] == "grant"
         assert by_url["https://example.org/mixed-job"] == "job"
         assert by_url["https://example.org/mixed-scholarship"] == "scholarship"
+        assert by_url["https://example.org/mixed-description-grant"] == "grant"
     finally:
         db.close()

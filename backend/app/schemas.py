@@ -63,7 +63,10 @@ class StatsResponse(BaseModel):
     fellowships: int
     grants: int
     jobs: int
+    other: int = 0
     last_scraped: datetime | None = None
+    scheduler_enabled: bool = False
+    refresh_interval_hours: int | None = None
 
 
 class SaveOpportunityRequest(BaseModel):

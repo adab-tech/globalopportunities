@@ -1,4 +1,9 @@
-# Deploy on Render (recommended if Fly CLI fails)
+# Existing Render deployment (legacy)
+
+The production backend currently runs on Render. The API has been returning
+HTTP 429 responses at the hosting edge; see
+[DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md) for the planned migration. Keep this
+guide for reference and rollback only.
 
 No local CLI required — deploy from the Render dashboard in ~5 minutes.
 

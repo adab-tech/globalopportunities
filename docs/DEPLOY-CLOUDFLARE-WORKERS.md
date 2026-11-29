@@ -2,9 +2,10 @@
 
 **This is live in production.** `globalopportunities.app` is a Cloudflare
 Worker (`worker/index.js` + `wrangler.jsonc`) that serves the static frontend
-(`frontend/`) from the edge and proxies API calls to the Render backend
-server-side. This doc is kept as the reference for how that's set up and for
-reproducing it (e.g. a fresh Cloudflare account, or a new environment).
+(`frontend/`) from the edge and proxies API calls server-side to the backend
+configured by `API_ORIGIN`. This doc is kept as the reference for how that's
+set up and for reproducing it (e.g. a fresh Cloudflare account, or a new
+environment).
 
 Before this move, `globalopportunities.app` was a Cloudflare-proxied DNS
 record pointing directly at the Render service, which served both the API
@@ -15,12 +16,9 @@ frontend onto Cloudflare's edge network instead is faster worldwide, and
 immune to Render cold-starts for anything that isn't an API call — **without
 touching the backend or admin auth at all.**
 
-> **Why "Workers" and not "Pages"?** Cloudflare's own current guidance:
-> "If you are starting a new project, use Workers instead of Pages. Pages
-> continues to work, but new features and optimizations are focused on
-> Workers." Since nothing has been deployed yet, this repo targets Workers
-> with static assets directly rather than building on the product
-> Cloudflare is de-emphasizing.
+> **Why "Workers" and not "Pages"?** Cloudflare recommends Workers for new
+> projects while Pages continues to work. This project uses Workers with
+> static assets; the existing deployment does not need to be recreated.
 
 ## Why a worker script at all
 
@@ -37,8 +35,8 @@ Cloudflare serve every static file (`index.html`, `admin.html`, `css/`,
 `js/`, `robots.txt`, ...) directly from the edge, and only fall through to
 `worker/index.js` for paths with no matching file — which, by construction,
 is exactly `/api/*`, `/health`, `/docs`, `/openapi.json`, and `/redoc`. The
-worker proxies those server-side to the Render backend. From the browser's
-point of view it's still one origin — **zero changes to cookies,
+worker proxies those server-side to the backend configured by `API_ORIGIN`.
+From the browser's point of view it's still one origin — **zero changes to cookies,
 `admin.js`, or `CORS_ORIGINS`.**
 
 ## Setup
@@ -74,9 +72,10 @@ point of view it's still one origin — **zero changes to cookies,
 2. Build settings: none needed — `wrangler.jsonc` at the repo root already
    declares everything (entry point, assets directory, the `API_ORIGIN`
    default).
-3. **Settings → Variables**: optionally override `API_ORIGIN` per
-   environment (defaults to the Render `.onrender.com` URL already baked
-   into `wrangler.jsonc`).
+3. **Settings → Variables**: set `API_ORIGIN` to the backend's public HTTPS
+   origin. It defaults to the current Render `.onrender.com` URL in
+   `wrangler.jsonc`; update it to the Railway public domain during the
+   migration in [DEPLOY-RAILWAY.md](DEPLOY-RAILWAY.md).
 4. Deploy, then verify on the `*.workers.dev` URL Cloudflare gives you.
 5. **Settings → Domains & Routes → Add** → `globalopportunities.app` (and
    `www`) once verified — same one-click DNS handoff as above, and just as
@@ -85,8 +84,8 @@ point of view it's still one origin — **zero changes to cookies,
 ## Verify (before touching DNS, whichever option)
 
 - `https://<worker>.workers.dev/` → the site loads normally
-- `https://<worker>.workers.dev/health` → proxies through to Render,
-  returns the same JSON the direct Render URL returns
+- `https://<worker>.workers.dev/health` → proxies through to the configured
+  backend and returns its health JSON
 - `https://<worker>.workers.dev/admin.html` → log in as admin and confirm
   the moderation queue loads (this is the real test of the cookie/CORS
   behavior above)
@@ -97,7 +96,7 @@ A 2026-08 audit found no security headers (CSP, `X-Frame-Options`,
 `X-Content-Type-Options`, etc.) being sent anywhere. Two separate places
 needed them, since the two halves of this deployment never share a runtime:
 
-- **The API/docs, proxied to Render** — `backend/app/main.py` has an ASGI
+- **The API/docs, proxied to the configured backend** — `backend/app/main.py` has an ASGI
   middleware (`add_security_headers`) that sets them on every response, with
   a path-scoped `Content-Security-Policy`: strict for JSON endpoints, a
   looser CDN/inline-allowing one for `/docs` and `/redoc` (FastAPI's stock
@@ -122,12 +121,9 @@ server can't honour.
 
 ## What does *not* change
 
-- The Render service keeps running exactly as-is — same Docker image, same
-  `render.yaml`, same env vars. It's now reached only via the worker's
-  server-to-server `fetch()` rather than directly by browsers, but nothing
-  about its own code or config needs to change.
+- The backend is reached through the Worker's server-to-server `fetch()`;
+  changing the backend host requires only updating the Worker `API_ORIGIN`.
 - `CORS_ORIGINS` can stay `*` — CORS only governs browser-initiated
-  cross-origin requests, and after this move browsers never talk to Render
-  directly.
+  cross-origin requests, and browsers never talk to the backend directly.
 - Admin auth, session cookies, and every `admin.js` fetch call are
   untouched.

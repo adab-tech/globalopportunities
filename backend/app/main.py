@@ -120,7 +120,7 @@ _API_CSP = "default-src 'none'; base-uri 'none'"
 # are separate runtimes with no shared config to read from.
 _FRONTEND_CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'sha256-pDG7ywLQCTavmocE0AIF4eN7Dq/Ibx1SKkzQ6wMOiBg='; "
+    "script-src 'self' 'sha256-+0X2SFuzkEbyiPLUTAB0p3c+u5q2a2sdP4TVyTBGhnA='; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src https://fonts.gstatic.com; "
     "img-src 'self' data:; "

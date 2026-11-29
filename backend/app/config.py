@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # tried after Google's API (if configured) and before the unofficial
     # scraping fallback. See app/scrapers/google_scraper.py.
     YOU_API_KEY: str | None = None
+    # Firecrawl search is optional and only runs when a key is configured.
+    # Its daily job is limited to primary-source domains; see scheduler.py.
+    FIRECRAWL_API_KEY: str | None = None
+    FIRECRAWL_SEARCH_INTERVAL_HOURS: int = Field(default=24, ge=1)
+    FIRECRAWL_SEARCH_RESULTS_PER_TYPE: int = Field(default=3, ge=1, le=10)
 
     # Scraping behaviour
     SCRAPE_INTERVAL_HOURS: int = 6
@@ -36,6 +41,7 @@ class Settings(BaseSettings):
     REQUEST_TIMEOUT: int = 15
     MAX_RETRIES: int = 3
     RSS_MAX_ENTRIES_PER_FEED: int = 25
+    OFFICIAL_SOURCE_MAX_RESULTS: int = Field(default=10, ge=1, le=100)
 
     # Server / deployment
     API_HOST: str = "0.0.0.0"

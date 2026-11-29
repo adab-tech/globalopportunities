@@ -400,6 +400,7 @@ async function fetchStats() {
     animateCount('stat-fellowship',   d.fellowships);
     animateCount('stat-grant',        d.grants);
     animateCount('stat-job',          d.jobs);
+    animateCount('stat-other',        d.other || 0);
     renderPageMeta(d);
   } catch (_) { /* backend not yet reachable */ }
 }
@@ -408,21 +409,28 @@ async function fetchStats() {
 function renderPageMeta(stats) {
   const el = $('pageMeta');
   if (!el) return;
-  let updated = '';
+  const interval = stats.scheduler_enabled && stats.refresh_interval_hours;
+  const schedule = interval
+    ? `Scheduled refresh every ${interval} hour${interval === 1 ? '' : 's'}`
+    : 'Automatic refresh is not enabled';
+  let freshness = '';
   if (stats.last_scraped) {
-    const mins = Math.max(0, Math.round((Date.now() - new Date(stats.last_scraped)) / 60000));
-    if (mins < 60)        updated = ` · updated ${mins <= 1 ? 'just now' : mins + ' minutes ago'}`;
-    else if (mins < 2880) updated = ` · updated ${Math.round(mins / 60)} hours ago`;
-    else                  updated = ` · updated ${Math.round(mins / 1440)} days ago`;
+    const scrapedAt = Date.parse(stats.last_scraped);
+    if (Number.isFinite(scrapedAt)) {
+      const mins = Math.max(0, Math.round((Date.now() - scrapedAt) / 60000));
+      if (mins < 60)        freshness = ` · newest listing added ${mins <= 1 ? 'just now' : mins + ' minutes ago'}`;
+      else if (mins < 2880) freshness = ` · newest listing added ${Math.round(mins / 60)} hours ago`;
+      else                  freshness = ` · newest listing added ${Math.round(mins / 1440)} days ago`;
+    }
   }
-  el.textContent = `${stats.total.toLocaleString()} open opportunities${updated} · expired listings never shown`;
+  el.textContent = `${stats.total.toLocaleString()} open opportunities · ${schedule}${freshness} · expired listings never shown`;
 }
 
 async function fetchListings(url, signal) {
-  // Render's free tier can need a full minute to wake. Keep the listing
-  // request alive through that window instead of failing after 8 seconds.
+  // Render can throttle requests while its free instance wakes. Keep
+  // retrying transient responses through the wake-up window.
   const retryDelays = [2000, 4000, 8000, 12000, 16000, 20000];
-  const retryStatuses = [502, 503, 504, 520, 521, 522, 523, 524];
+  const retryStatuses = [429, 502, 503, 504, 520, 521, 522, 523, 524];
 
   for (let attempt = 0; ; attempt++) {
     if (signal.aborted) throw signal.reason;
@@ -439,8 +447,22 @@ async function fetchListings(url, signal) {
     if (response && (!retryStatuses.includes(response.status) || attempt === retryDelays.length)) {
       throw new Error(`Opportunities request failed (HTTP ${response.status})`);
     }
-    await new Promise(resolve => setTimeout(resolve, retryDelays[attempt]));
+    const retryAfter = response?.status === 429
+      ? getRetryAfterMs(response.headers)
+      : 0;
+    await new Promise(resolve => setTimeout(resolve, Math.max(retryDelays[attempt], retryAfter)));
   }
+}
+
+function getRetryAfterMs(headers) {
+  const value = headers?.get?.('Retry-After');
+  if (!value) return 0;
+
+  const seconds = Number(value);
+  const delay = Number.isFinite(seconds)
+    ? seconds * 1000
+    : Date.parse(value) - Date.now();
+  return Number.isFinite(delay) ? Math.max(0, Math.min(delay, 60_000)) : 0;
 }
 
 async function fetchOpportunities() {
@@ -573,9 +595,11 @@ function deadlineBadge(opp) {
     if (daysLeft <= 30) return { text: `${daysLeft} days left`, cls: 'tag-deadline-soon' };
     return { text: `Deadline ${opp.deadline || due.toLocaleDateString()}`, cls: 'tag-deadline' };
   }
-  if (opp.deadline === 'Rolling') return { text: 'Rolling deadline', cls: 'tag-deadline-rolling' };
-  if (opp.deadline) return { text: opp.deadline, cls: 'tag-deadline' };
-  return { text: 'Check listing for deadline', cls: 'tag-deadline-unknown' };
+  if (opp.deadline?.toLowerCase() === 'rolling') return { text: 'Rolling deadline', cls: 'tag-deadline-rolling' };
+  if (opp.deadline && !/^(unspecified|unknown|not specified|not available)$/i.test(opp.deadline)) {
+    return { text: opp.deadline, cls: 'tag-deadline' };
+  }
+  return { text: 'Deadline not listed — verify source', cls: 'tag-deadline-unknown' };
 }
 
 function cardHTML(opp) {

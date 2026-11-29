@@ -1,16 +1,16 @@
 # Global Opportunities
 
-Global Opportunities is an AI-assisted discovery site for scholarships, fellowships, grants, and jobs — plain-English summaries, real deadlines, refreshed automatically.
+Global Opportunities collects scholarships, fellowships, grants, and jobs from source listings, with brief source-based summaries, deadlines when available, and scheduled refreshes.
 
 **Live:** https://globalopportunities.app
 
 ## Architecture
 
-- `backend/` — FastAPI API, Postgres (via [Neon](https://neon.tech)), scraping/RSS ingest, and scheduled refresh jobs. Deployed on [Render](https://render.com).
-- `frontend/` — static UI, no build step, served from Cloudflare's edge via a Worker (`worker/index.js` + `wrangler.jsonc`). The same worker proxies `/api/*`, `/health`, `/docs`, `/openapi.json`, and `/redoc` to the Render backend, so the browser only ever sees one origin.
+- `backend/` — FastAPI API, Postgres (via [Neon](https://neon.tech)), scraping/RSS ingest, and scheduled refresh jobs. The current production backend is on Render; migration instructions for Railway are in [docs/DEPLOY-RAILWAY.md](docs/DEPLOY-RAILWAY.md).
+- `frontend/` — static UI, no build step, served from Cloudflare's edge via a Worker (`worker/index.js` + `wrangler.jsonc`). The same worker proxies `/api/*`, `/health`, `/docs`, `/openapi.json`, and `/redoc` to the backend configured by `API_ORIGIN`, so the browser only ever sees one origin.
 - `admin.html` — analytics + a moderation queue, gated behind email/password admin login (`app/routes/admin_auth.py`).
 
-See [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md) and [docs/DEPLOY-CLOUDFLARE-WORKERS.md](docs/DEPLOY-CLOUDFLARE-WORKERS.md) for the full deploy story, and [docs/DEPLOY.md](docs/DEPLOY.md) for local development and Docker.
+See [docs/DEPLOY-RAILWAY.md](docs/DEPLOY-RAILWAY.md) for the planned backend migration, [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md) for the existing backend, and [docs/DEPLOY-CLOUDFLARE-WORKERS.md](docs/DEPLOY-CLOUDFLARE-WORKERS.md) for the frontend edge deployment. [docs/DEPLOY.md](docs/DEPLOY.md) covers local development and Docker.
 
 ## Local development
 

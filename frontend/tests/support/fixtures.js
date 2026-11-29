@@ -17,6 +17,7 @@ export const APP_HTML = `
     <button class="nav-pill active" data-type="" aria-pressed="true">All</button>
     <button class="nav-pill" data-type="scholarship" aria-pressed="false">Scholarships</button>
     <button class="nav-pill" data-type="job" aria-pressed="false">Jobs</button>
+    <button class="nav-pill" data-type="other" aria-pressed="false">Other</button>
   </nav>
   <select id="fieldFilter"><option value="">All fields</option><option>STEM</option></select>
   <select id="locationFilter"><option value="">All locations</option><option>Africa</option></select>
