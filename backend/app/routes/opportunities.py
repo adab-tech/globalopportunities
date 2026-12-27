@@ -126,7 +126,9 @@ def get_stats(db: Session = Depends(get_db)):
         .group_by(Opportunity.opportunity_type)
         .all()
     )
-    last_scraped = db.query(func.max(Opportunity.scraped_at)).scalar()
+    last_scraped = _public_visible(
+        db.query(func.max(Opportunity.scraped_at)).filter(Opportunity.is_active.is_(True))
+    ).scalar()
 
     return StatsResponse(
         total=sum(counts.values()),

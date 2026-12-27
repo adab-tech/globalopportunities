@@ -65,11 +65,10 @@ function getClientId() {
 }
 
 function trackEvent(eventType, value, opportunityId) {
-  const payload = { event_type: eventType, client_id: getClientId() };
-  if (value !== undefined && value !== null && value !== '') payload.value = String(value).slice(0, 200);
-  if (opportunityId !== undefined) payload.opportunity_id = opportunityId;
-
   try {
+    const payload = { event_type: eventType, client_id: getClientId() };
+    if (value !== undefined && value !== null && value !== '') payload.value = String(value).slice(0, 200);
+    if (opportunityId !== undefined) payload.opportunity_id = opportunityId;
     const body = JSON.stringify(payload);
     if (navigator.sendBeacon) {
       navigator.sendBeacon(`${API_BASE}/analytics/event`, new Blob([body], { type: 'application/json' }));
@@ -83,9 +82,10 @@ function trackEvent(eventType, value, opportunityId) {
    Boot
    ========================================================================== */
 document.addEventListener('DOMContentLoaded', () => {
+  bindEvents();
+  restoreStateFromUrl();
   fetchStats();
   fetchOpportunities();
-  bindEvents();
   trackEvent('pageview', window.location.pathname);
 });
 
@@ -114,7 +114,7 @@ function bindEvents() {
       syncNavPills(state.type);
       syncTypePills(state.type);
       syncClearFilters();
-      fetchOpportunities();
+      fetchOpportunities({ history: 'push' });
     });
   });
 
@@ -128,7 +128,7 @@ function bindEvents() {
       if (state.type) trackEvent('filter_type', state.type);
       syncNavPills(state.type);
       syncClearFilters();
-      fetchOpportunities();
+      fetchOpportunities({ history: 'push' });
     });
   });
 
@@ -138,7 +138,7 @@ function bindEvents() {
     state.page = 1;
     if (state.field) trackEvent('filter_field', state.field);
     syncClearFilters();
-    fetchOpportunities();
+    fetchOpportunities({ history: 'push' });
   });
 
   $('locationFilter').addEventListener('change', e => {
@@ -146,7 +146,7 @@ function bindEvents() {
     state.page = 1;
     if (state.location) trackEvent('filter_location', state.location);
     syncClearFilters();
-    fetchOpportunities();
+    fetchOpportunities({ history: 'push' });
   });
 
   /* Sort */
@@ -154,7 +154,7 @@ function bindEvents() {
     state.sort = e.target.value;
     state.page = 1;
     trackEvent('sort', state.sort);
-    fetchOpportunities();
+    fetchOpportunities({ history: 'push' });
   });
 
   /* Scrape triggers */
@@ -192,14 +192,20 @@ function bindEvents() {
     const p = parseInt(btn.dataset.page, 10);
     if (p) goPage(p);
   });
+
+  window.addEventListener('popstate', () => {
+    restoreStateFromUrl();
+    fetchOpportunities();
+  });
 }
 
 function doSearch() {
+  hideSuggestions();
   state.search = searchInput.value.trim();
   state.page   = 1;
   if (state.search) trackEvent('search', state.search);
   syncClearFilters();
-  fetchOpportunities();
+  fetchOpportunities({ history: 'push' });
 }
 
 function clearFilters() {
@@ -214,11 +220,52 @@ function clearFilters() {
   syncNavPills('');
   syncTypePills('');
   syncClearFilters();
-  return fetchOpportunities();
+  return fetchOpportunities({ history: 'push' });
 }
 
 function syncClearFilters() {
   $('clearFilters').hidden = !(state.type || state.field || state.location || state.search);
+}
+
+function restoreStateFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const validTypes = new Set([...document.querySelectorAll('.nav-pill')].map(button => button.dataset.type));
+  const validField = [...$('fieldFilter').options].some(option => option.value === params.get('field'));
+  const validLocation = [...$('locationFilter').options].some(option => option.value === params.get('location'));
+  const page = params.get('page');
+  const parsedPage = page && /^\d+$/.test(page) ? Number(page) : 1;
+
+  state.type = validTypes.has(params.get('type')) ? params.get('type') : '';
+  state.field = validField ? params.get('field') : '';
+  state.location = validLocation ? params.get('location') : '';
+  state.search = (params.get('search') || '').trim().slice(0, 200);
+  state.sort = ['newest', 'closing'].includes(params.get('sort')) ? params.get('sort') : 'newest';
+  state.page = Number.isSafeInteger(parsedPage) && parsedPage > 0 ? parsedPage : 1;
+
+  searchInput.value = state.search;
+  $('fieldFilter').value = state.field;
+  $('locationFilter').value = state.location;
+  $('sortSelect').value = state.sort;
+  syncNavPills(state.type);
+  syncTypePills(state.type);
+  syncClearFilters();
+  syncUrlState('replace');
+}
+
+function syncUrlState(method = 'push') {
+  const url = new URL(window.location.href);
+  ['type', 'field', 'location', 'search', 'sort', 'page'].forEach(key => url.searchParams.delete(key));
+  if (state.type) url.searchParams.set('type', state.type);
+  if (state.field) url.searchParams.set('field', state.field);
+  if (state.location) url.searchParams.set('location', state.location);
+  if (state.search) url.searchParams.set('search', state.search);
+  if (state.sort !== 'newest') url.searchParams.set('sort', state.sort);
+  if (state.page > 1) url.searchParams.set('page', state.page);
+
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  if (nextUrl !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+    window.history[`${method}State`]({}, '', nextUrl);
+  }
 }
 
 /* ==========================================================================
@@ -228,6 +275,7 @@ const suggestionsList = $('searchSuggestions');
 let _suggestTimer = null;
 let _suggestActiveIndex = -1;
 let _suggestItems = [];
+let _suggestRequestId = 0;
 
 function onSearchInputKeydown(e) {
   const open = _suggestItems.length > 0 && !suggestionsList.hidden;
@@ -254,19 +302,24 @@ function onSearchInputKeydown(e) {
 
 function onSearchInputChange() {
   const q = searchInput.value.trim();
-  clearTimeout(_suggestTimer);
+  hideSuggestions();
   if (q.length < 2) {
-    hideSuggestions();
     return;
   }
-  _suggestTimer = setTimeout(() => fetchSuggestions(q), 200);
+  const requestId = _suggestRequestId;
+  _suggestTimer = setTimeout(() => fetchSuggestions(q, requestId), 200);
 }
 
-function fetchSuggestions(q) {
-  fetch(`${API_BASE}/opportunities/suggest?q=${encodeURIComponent(q)}`)
+function fetchSuggestions(q, requestId = ++_suggestRequestId) {
+  return fetch(`${API_BASE}/opportunities/suggest?q=${encodeURIComponent(q)}`)
     .then(r => (r.ok ? r.json() : { suggestions: [] }))
-    .then(data => renderSuggestions(data.suggestions || []))
-    .catch(() => hideSuggestions());
+    .then(data => {
+      if (requestId !== _suggestRequestId || searchInput.value.trim() !== q) return;
+      renderSuggestions(data.suggestions || []);
+    })
+    .catch(() => {
+      if (requestId === _suggestRequestId) hideSuggestions();
+    });
 }
 
 function renderSuggestions(items) {
@@ -277,7 +330,7 @@ function renderSuggestions(items) {
     return;
   }
   suggestionsList.innerHTML = items
-    .map((text, i) => `<li class="search-suggestion" role="option" data-index="${i}">${escapeHtml(text)}</li>`)
+    .map((text, i) => `<li id="searchSuggestion-${i}" class="search-suggestion" role="option" aria-selected="false" data-index="${i}">${escapeHtml(text)}</li>`)
     .join('');
   suggestionsList.hidden = false;
   searchInput.setAttribute('aria-expanded', 'true');
@@ -293,21 +346,26 @@ function setActiveSuggestion(index) {
   _suggestActiveIndex = index;
   suggestionsList.querySelectorAll('.search-suggestion').forEach((el, i) => {
     el.classList.toggle('is-active', i === index);
+    el.setAttribute('aria-selected', String(i === index));
   });
+  if (index >= 0) searchInput.setAttribute('aria-activedescendant', `searchSuggestion-${index}`);
+  else searchInput.removeAttribute('aria-activedescendant');
 }
 
 function chooseSuggestion(text) {
   searchInput.value = text;
-  hideSuggestions();
   doSearch();
 }
 
 function hideSuggestions() {
+  clearTimeout(_suggestTimer);
+  _suggestRequestId += 1;
   suggestionsList.hidden = true;
   suggestionsList.innerHTML = '';
   _suggestItems = [];
   _suggestActiveIndex = -1;
   searchInput.setAttribute('aria-expanded', 'false');
+  searchInput.removeAttribute('aria-activedescendant');
 }
 
 function escapeHtml(str) {
@@ -361,30 +419,57 @@ function syncNavPills(type) {
 
 /* Poll scraper status until idle, refreshing the grid as results arrive */
 let _pollTimer = null;
+let _pollActive = false;
+let _pollTicks = 0;
+let _refreshAfterListings = false;
 function pollWhileScraping() {
-  if (_pollTimer) clearInterval(_pollTimer);
-  let ticks = 0;
-  const MAX_TICKS = 36; /* ~3 minutes */
-  _pollTimer = setInterval(async () => {
-    ticks += 1;
+  if (_pollActive) return;
+  _pollActive = true;
+  _pollTicks = 0;
+  _pollTimer = setTimeout(checkScraperStatus, 5000);
+}
+
+async function checkScraperStatus() {
+  if (!_pollActive) return;
+  _pollTicks += 1;
+  let scrapeStatus = null;
+  try {
+    const res = await fetch(`${API_BASE}/scraper/status`);
+    if (res.ok) scrapeStatus = await res.json();
+  } catch (_) { /* retry status on the next tick */ }
+
+  if ((scrapeStatus && !scrapeStatus.scraping_in_progress) || _pollTicks >= 36) {
+    stopScrapePolling();
+    modal.style.display = 'none';
     fetchStats();
-    fetchOpportunities();
-    try {
-      const res = await fetch(`${API_BASE}/scraper/status`);
-      if (res.ok) {
-        const s = await res.json();
-        if (!s.scraping_in_progress || ticks >= MAX_TICKS) {
-          clearInterval(_pollTimer);
-          _pollTimer = null;
-          modal.style.display = 'none';
-          fetchStats();
-          fetchOpportunities();
-          if (s.scraping_in_progress) toast('Scrape still running in background.', 'warn');
-          else toast('Scrape finished. Browse the latest results.');
-        }
-      }
-    } catch (_) { /* ignore */ }
-  }, 5000);
+    refreshListingsAfterScrape();
+    if (_pollTicks >= 36 && scrapeStatus?.scraping_in_progress) {
+      toast('Scrape still running in background.', 'warn');
+    } else if (scrapeStatus && !scrapeStatus.scraping_in_progress) {
+      toast('Scrape finished. Browse the latest results.');
+    }
+    return;
+  }
+
+  if (_pollTicks % 3 === 0) {
+    fetchStats();
+    if (!listingsRequest) fetchOpportunities();
+  }
+  _pollTimer = setTimeout(checkScraperStatus, 5000);
+}
+
+function stopScrapePolling() {
+  _pollActive = false;
+  if (_pollTimer) clearTimeout(_pollTimer);
+  _pollTimer = null;
+}
+
+function refreshListingsAfterScrape() {
+  if (listingsRequest) {
+    _refreshAfterListings = true;
+    return;
+  }
+  fetchOpportunities();
 }
 
 /* ==========================================================================
@@ -443,7 +528,8 @@ async function fetchListings(url, signal) {
   }
 }
 
-async function fetchOpportunities() {
+async function fetchOpportunities(options = {}) {
+  if (options.history) syncUrlState(options.history);
   listingsRequest?.abort();
   const request = new AbortController();
   listingsRequest = request;
@@ -460,7 +546,12 @@ async function fetchOpportunities() {
   try {
     const d = await fetchListings(`${API_BASE}/opportunities/?${params}`, request.signal);
     if (listingsRequest !== request) return;
-    state.totalPages = d.total_pages;
+    state.totalPages = Math.max(1, Number(d.total_pages) || 1);
+    if (state.page > state.totalPages) {
+      state.page = state.totalPages;
+      syncUrlState('replace');
+      return fetchOpportunities();
+    }
     renderCards(d.data);
     renderPagination(d.total);
     updateMeta(d.total);
@@ -482,6 +573,10 @@ async function fetchOpportunities() {
     if (listingsRequest === request) {
       listingsRequest = null;
       showLoading(false);
+      if (_refreshAfterListings) {
+        _refreshAfterListings = false;
+        fetchOpportunities();
+      }
     }
   }
 }
@@ -638,16 +733,19 @@ function renderPagination(total) {
 }
 
 function pgBtn(label, targetPage, disabled, active = false) {
+  const ariaLabel = typeof label === 'number' ? `Page ${label}` : label.startsWith('‹') ? 'Previous page' : 'Next page';
   return `<button class="page-btn${active ? ' active' : ''}"
     ${disabled ? 'disabled' : ''}
-    data-page="${targetPage}">${label}</button>`;
+    ${active ? 'aria-current="page"' : ''}
+    aria-label="${ariaLabel}" data-page="${targetPage}">${label}</button>`;
 }
 
 /* Called from the delegated click listener on `pagination` (bindEvents) */
 function goPage(p) {
   state.page = p;
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  fetchOpportunities();
+  const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' });
+  fetchOpportunities({ history: 'push' });
 }
 
 function updateMeta(total) {

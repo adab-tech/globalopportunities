@@ -3,13 +3,17 @@ never appear in any public API response, regardless of its is_active
 flag — this is the guarantee, not a best-effort filter.
 """
 
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
+from sqlalchemy.pool import StaticPool
 
-from app.database import SessionLocal
+from app.database import Base, SessionLocal
 from app.main import app
 from app.models import Opportunity
+from app.routes.opportunities import get_stats
 
 client = TestClient(app)
 
@@ -103,3 +107,84 @@ class TestExpiredNeverShownInListing:
 
         after = client.get("/api/v1/opportunities/stats").json()["total"]
         assert after == before  # unchanged — the expired row must not be counted
+
+    def test_stats_freshness_uses_only_public_active_opportunities(self):
+        visible_scraped_at = datetime(2099, 1, 1, 12, 0, 0)
+        self.db.add_all(
+            [
+                Opportunity(
+                    title="Visible Freshness Listing",
+                    opportunity_type="grant",
+                    url=f"{_TEST_URL_PREFIX}visible-freshness",
+                    source_name="Test",
+                    is_active=True,
+                    review_status="approved",
+                    scraped_at=visible_scraped_at,
+                ),
+                Opportunity(
+                    title="Pending Freshness Listing",
+                    opportunity_type="grant",
+                    url=f"{_TEST_URL_PREFIX}pending-freshness",
+                    source_name="Test",
+                    is_active=True,
+                    review_status="pending",
+                    scraped_at=datetime(2100, 1, 1),
+                ),
+                Opportunity(
+                    title="Inactive Freshness Listing",
+                    opportunity_type="grant",
+                    url=f"{_TEST_URL_PREFIX}inactive-freshness",
+                    source_name="Test",
+                    is_active=False,
+                    review_status="approved",
+                    scraped_at=datetime(2101, 1, 1),
+                ),
+                Opportunity(
+                    title="Expired Freshness Listing",
+                    opportunity_type="grant",
+                    url=f"{_TEST_URL_PREFIX}expired-freshness",
+                    source_name="Test",
+                    is_active=True,
+                    review_status="approved",
+                    deadline_at=date.today() - timedelta(days=1),
+                    scraped_at=datetime(2102, 1, 1),
+                ),
+            ]
+        )
+        self.db.commit()
+
+        response = client.get("/api/v1/opportunities/stats")
+
+        assert response.status_code == 200
+        actual_last_scraped = datetime.fromisoformat(response.json()["last_scraped"])
+        assert actual_last_scraped.replace(tzinfo=None) == visible_scraped_at
+
+
+def test_stats_freshness_is_null_when_no_opportunities_are_visible():
+    engine = create_engine(
+        "sqlite://",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(bind=engine)
+    isolated_session = sessionmaker(bind=engine)()
+    try:
+        isolated_session.add(
+            Opportunity(
+                title="Hidden Pending Listing",
+                opportunity_type="grant",
+                url=f"{_TEST_URL_PREFIX}hidden-only",
+                source_name="Test",
+                is_active=True,
+                review_status="pending",
+                scraped_at=datetime(2100, 1, 1),
+            )
+        )
+        isolated_session.commit()
+        stats = get_stats(isolated_session)
+        assert stats.total == 0
+        assert stats.last_scraped is None
+    finally:
+        isolated_session.close()
+        Base.metadata.drop_all(bind=engine)
+        engine.dispose()

@@ -36,6 +36,11 @@ class Settings(BaseSettings):
     REQUEST_TIMEOUT: int = 15
     MAX_RETRIES: int = 3
     RSS_MAX_ENTRIES_PER_FEED: int = 25
+    # Grants.gov's public API is opt-out enabled but strictly bounded so
+    # regular discovery runs make only a small number of provider calls.
+    GRANTS_GOV_ENABLED: bool = True
+    GRANTS_GOV_MAX_RESULTS: int = Field(default=10, ge=1, le=50)
+    GRANTS_GOV_REQUEST_DELAY_SECONDS: float = Field(default=0.5, ge=0, le=5)
 
     # Server / deployment
     API_HOST: str = "0.0.0.0"

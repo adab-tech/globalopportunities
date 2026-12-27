@@ -195,7 +195,12 @@ def delete_alert(db: Session, manage_token: str, alert_id: int) -> bool:
 
 
 def _matching_opportunities(db: Session, alert: AlertSubscription, since: datetime):
-    q = db.query(Opportunity).filter(Opportunity.scraped_at > since, Opportunity.is_active.is_(True))
+    q = db.query(Opportunity).filter(
+        Opportunity.scraped_at > since,
+        Opportunity.is_active.is_(True),
+        Opportunity.review_status == "approved",
+        or_(Opportunity.deadline_at.is_(None), Opportunity.deadline_at >= date.today()),
+    )
     if alert.opportunity_type:
         q = q.filter(Opportunity.opportunity_type == alert.opportunity_type)
     if alert.field:

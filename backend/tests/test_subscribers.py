@@ -1,4 +1,4 @@
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -142,6 +142,23 @@ class TestSubscriberService:
     def test_alert_digest_no_match_still_updates_last_notified(self):
         alert = svc.create_alert(self.db, _TEST_EMAIL, keyword="ZzzNoMatchQueryZzz")
         svc.run_alert_digest(self.db)
+        self.db.refresh(alert)
+        assert alert.last_notified_at is not None
+
+    def test_alert_digest_excludes_pending_and_expired_opportunities(self):
+        alert = svc.create_alert(self.db, _TEST_EMAIL, keyword="Test Opportunity")
+        alert.created_at = datetime.now(UTC) - timedelta(days=1)
+        self.opp.review_status = "pending"
+        self.opp.scraped_at = datetime.now(UTC)
+        expired = _make_opportunity(self.db, _TEST_URL_2)
+        expired.deadline_at = date.today() - timedelta(days=1)
+        expired.scraped_at = datetime.now(UTC)
+        self.db.commit()
+
+        stats = svc.run_alert_digest(self.db)
+
+        assert stats["matches_total"] == 0
+        assert stats["digests_sent"] == 0
         self.db.refresh(alert)
         assert alert.last_notified_at is not None
 

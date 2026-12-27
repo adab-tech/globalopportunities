@@ -16,6 +16,7 @@ from app.scrapers.deadline_utils import parse_deadline_date
 from app.scrapers.dedup import normalize_title
 from app.scrapers.expiry import is_expired
 from app.scrapers.google_scraper import GoogleScraper
+from app.scrapers.grants_gov import GrantsGovScraper
 from app.scrapers.keywords import OPPORTUNITY_SITES, build_google_queries
 from app.scrapers.quality import is_low_quality_title
 from app.scrapers.rss_ingest import RssIngestor
@@ -206,6 +207,25 @@ class OpportunityScraper:
 
         return count
 
+    def scrape_grants_gov(self, max_count: int | None = None) -> int:
+        """Import a bounded batch of posted Grants.gov listings for review."""
+        grants_gov = GrantsGovScraper()
+
+        def already_present(url: str, title: str) -> bool:
+            return self._url_exists(url) or self._is_cross_source_duplicate(normalize_title(title))
+
+        records = grants_gov.fetch_opportunities(max_count, should_skip=already_present)
+        self.stats["scraped"] += grants_gov.stats["searched"]
+        self.stats["errors"] += grants_gov.stats["errors"]
+        self.stats["duplicates"] += grants_gov.stats["duplicates"]
+        saved = 0
+        for record in records:
+            if self._save(record):
+                saved += 1
+                logger.info("  ✓ Grants.gov saved for review: %s", record["title"][:70])
+        logger.info("Grants.gov import → %s new items (%s)", saved, grants_gov.stats)
+        return saved
+
     # ------------------------------------------------------------------
     # Public entry point
     # ------------------------------------------------------------------
@@ -229,6 +249,12 @@ class OpportunityScraper:
 
         for opp_type in opportunity_types:
             logger.info(f"=== Starting scrape: {opp_type.upper()} ===")
+
+            if opp_type == "grant" and settings.GRANTS_GOV_ENABLED:
+                grants_gov = self.scrape_grants_gov(
+                    min(max_per_type, settings.GRANTS_GOV_MAX_RESULTS)
+                )
+                logger.info("  Grants.gov → %s new items", grants_gov)
 
             direct = self.scrape_known_sites(opp_type)
             logger.info(f"  Known sites → {direct} new items")

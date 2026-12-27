@@ -1,0 +1,20 @@
+# Connected and potential opportunity data APIs
+
+Check provider terms, coverage, quotas, and production access before adding a source or changing its use. Grants.gov's [API terms](https://grants.gov/api/terms-conditions) require a prominent non-endorsement notice and prohibit falsely representing modified content as official.
+
+## Connected: Grants.gov
+
+The backend uses the official, unauthenticated [search2](https://grants.gov/api/search2) and [fetchOpportunity](https://grants.gov/api/fetchopportunity) APIs at `https://api.grants.gov/v1/api/search2` and `https://api.grants.gov/v1/api/fetchOpportunity`. The search requests only `posted` records; the importer fetches details only for new, valid results, and carries the agency, applicant categories, eligibility narrative, close date, and official Grants.gov detail link into the listing.
+
+The source is enabled by default when the normal scraper requests the `grant` type. Set `GRANTS_GOV_ENABLED=false` to turn it off. `GRANTS_GOV_MAX_RESULTS` bounds search results per run (default `10`, allowed `1`–`50`), and `GRANTS_GOV_REQUEST_DELAY_SECONDS` spaces detail requests (default `0.5`, allowed `0`–`5` seconds). Calls use the configured `REQUEST_TIMEOUT`, capped at 30 seconds. No key is required.
+
+Every imported listing remains pending moderation, so it is not publicly listed or included in alerts until an administrator approves it. The importer skips expired posted results, malformed details, and records with no eligibility information; it does not infer that a federal opportunity is open to international or individual applicants. Grants.gov includes many awards for organizations, and applicants should always read the full official notice and eligibility text before applying. The public and admin footers display the required non-endorsement notice. An API error does not replace or deactivate records as part of this import.
+
+## Candidates for later integration
+
+1. **[Greenhouse Job Board API](https://developers.greenhouse.io/job-board.html)** — public job posts for individual employers, using a known board token rather than a global job search. Select relevant employers, check permission/terms for reuse, and link to each employer's posting. No job-application credentials should be collected by this site.
+2. **[USAJOBS](https://developer.usajobs.gov/Guides/Authentication)** — US federal job listings; requires an API key and the email used to request it. Note citizenship and eligibility restrictions and check the provider's [terms](https://developer.usajobs.gov/Guides/Terms-of-Service) and limits before integration.
+3. **[EU Funding & Tenders](https://ec.europa.eu/info/funding-tenders/opportunities/portal/screen/support/apis)** — potentially useful for European funding calls. Confirm the current official API contract, access conditions and reuse terms before implementation; coverage includes institutional programmes, not just individual scholarships.
+4. **[Remotive](https://remotive.com/api-documentation)** — remote jobs, with important restrictions: listings are delayed 24 hours, the provider requires attribution and links to its listing, advises at most four requests per day, and forbids submitting its jobs to third-party sites such as Google Jobs. Review whether its terms and indirect source links fit this site's intended distribution before using it.
+
+For future sources, ingest server-side on a schedule, respect limits and backoff, normalize dates and official links, deduplicate against existing RSS/scraped rows, preserve attribution and eligibility, and keep new listings in moderation unless the source's trust policy explicitly permits automatic approval. A source outage should not block browsing or erase existing listings; avoid adding API keys to frontend code or committing them to the repository.

@@ -12,6 +12,8 @@ Global Opportunities is an AI-assisted discovery site for scholarships, fellowsh
 
 See [docs/DEPLOY-RENDER.md](docs/DEPLOY-RENDER.md) and [docs/DEPLOY-CLOUDFLARE-WORKERS.md](docs/DEPLOY-CLOUDFLARE-WORKERS.md) for the full deploy story, and [docs/DEPLOY.md](docs/DEPLOY.md) for local development and Docker.
 
+See [docs/SEO.md](docs/SEO.md) for search-console and branding guidance, and [docs/API-SOURCES.md](docs/API-SOURCES.md) for the connected Grants.gov source and future API options.
+
 ## Local development
 
 ### Backend
@@ -36,6 +38,8 @@ Serve `frontend/` with any static web server; it talks to the API at the same or
 Double-click `start.bat` — creates a venv, installs backend dependencies, and opens the app at http://127.0.0.1:8000/. Local only, not how production runs.
 
 ## Optional discovery API keys
+
+Grants.gov's public API is integrated for posted US federal grants and requires no key. It is enabled by default for grant scrapes; set `GRANTS_GOV_ENABLED=false` to disable it. The default per-run cap is 10 results (configurable up to 50), with a short delay between detail requests. New records retain source eligibility information and go to the admin moderation queue before becoming public. See [docs/API-SOURCES.md](docs/API-SOURCES.md) for settings, limits, and coverage caveats.
 
 `backend/.env.example` documents `GOOGLE_API_KEY` / `GOOGLE_CSE_ID` (Google Custom Search) and `YOU_API_KEY` (You.com) — both optional. Without them, the scraper falls back to public search scraping.
 

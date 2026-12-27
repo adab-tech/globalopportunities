@@ -7,7 +7,7 @@
 
 export const APP_HTML = `
   <div class="header-search">
-    <input id="searchInput" type="search" />
+    <input id="searchInput" type="search" aria-expanded="false" />
     <button id="searchBtn"></button>
     <ul id="searchSuggestions" hidden></ul>
   </div>
@@ -20,7 +20,7 @@ export const APP_HTML = `
   </nav>
   <select id="fieldFilter"><option value="">All fields</option><option>STEM</option></select>
   <select id="locationFilter"><option value="">All locations</option><option>Africa</option></select>
-  <select id="sortSelect"></select>
+  <select id="sortSelect"><option value="newest">Newest first</option><option value="closing">Closing soon</option></select>
   <p id="pageMeta"></p>
 
   <section id="results" aria-busy="false">
@@ -34,7 +34,7 @@ export const APP_HTML = `
     <button id="retryListings"></button>
   </div>
   <div id="grid"></div>
-  <div id="pagination"></div>
+  <nav id="pagination"></nav>
   <p id="resultsMeta"></p>
   <button id="clearFilters" hidden></button>
   </section>

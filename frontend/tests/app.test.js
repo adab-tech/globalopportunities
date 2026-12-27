@@ -26,6 +26,17 @@ describe('esc', () => {
   });
 });
 
+describe('analytics', () => {
+  it('does not interrupt the page when local storage is unavailable', () => {
+    vi.stubGlobal('localStorage', { getItem: () => { throw new Error('Storage unavailable'); } });
+    try {
+      expect(() => trackEvent('search', 'scholarship')).not.toThrow();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 describe('deadlineBadge', () => {
   const today = new Date();
   const isoInDays = (n) => {
@@ -158,6 +169,45 @@ describe('search autocomplete', () => {
     expect(items[0].classList.contains('is-active')).toBe(false);
     expect(items[1].classList.contains('is-active')).toBe(true);
     expect(items[2].classList.contains('is-active')).toBe(false);
+    expect(items[1].getAttribute('aria-selected')).toBe('true');
+    expect(searchInput.getAttribute('aria-activedescendant')).toBe('searchSuggestion-1');
+  });
+
+  it('hides old results immediately when the query changes', () => {
+    renderSuggestions(['Old query result']);
+    searchInput.value = 'new query';
+    onSearchInputChange();
+
+    expect(suggestionsList.hidden).toBe(true);
+    expect(searchInput.getAttribute('aria-activedescendant')).toBeNull();
+  });
+
+  it('does not replace current results with an out-of-order response', async () => {
+    let resolveOlder;
+    let resolveNewer;
+    const olderResponse = new Promise(resolve => { resolveOlder = resolve; });
+    const newerResponse = new Promise(resolve => { resolveNewer = resolve; });
+    vi.stubGlobal('fetch', vi.fn()
+      .mockReturnValueOnce(olderResponse)
+      .mockReturnValueOnce(newerResponse));
+
+    try {
+      searchInput.value = 'scholar';
+      const olderRequest = fetchSuggestions('scholar');
+      searchInput.value = 'scholarship';
+      const newerRequest = fetchSuggestions('scholarship');
+
+      resolveNewer({ ok: true, json: async () => ({ suggestions: ['New result'] }) });
+      await newerRequest;
+      resolveOlder({ ok: true, json: async () => ({ suggestions: ['Stale result'] }) });
+      await olderRequest;
+
+      expect(suggestionsList.textContent).toContain('New result');
+      expect(suggestionsList.textContent).not.toContain('Stale result');
+    } finally {
+      vi.unstubAllGlobals();
+      hideSuggestions();
+    }
   });
 
   it('chooseSuggestion fills the search box and closes the dropdown', async () => {
@@ -269,6 +319,45 @@ describe('loading opportunities', () => {
       vi.useRealTimers();
     }
   });
+
+  it('does not abort a slow listings request while polling scrape status', async () => {
+    vi.useFakeTimers();
+    let resolveListings;
+    let listingSignal;
+    const fetchMock = vi.fn((url, options = {}) => {
+      if (url.includes('/scraper/status')) {
+        return Promise.resolve({ ok: true, json: async () => ({ scraping_in_progress: false }) });
+      }
+      if (url.includes('/opportunities/?')) {
+        const listingCall = fetchMock.mock.calls.filter(([requestUrl]) => requestUrl.includes('/opportunities/?')).length;
+        if (listingCall === 1) {
+          listingSignal = options.signal;
+          return new Promise(resolve => { resolveListings = resolve; });
+        }
+        return Promise.resolve({ ok: true, json: async () => ({ data: [], total: 0, total_pages: 1 }) });
+      }
+      return Promise.resolve({ ok: false });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    try {
+      const pendingListings = fetchOpportunities();
+      pollWhileScraping();
+      await vi.advanceTimersByTimeAsync(5000);
+
+      expect(listingSignal.aborted).toBe(false);
+      expect(fetchMock.mock.calls.filter(([url]) => url.includes('/opportunities/?'))).toHaveLength(1);
+
+      resolveListings({ ok: true, json: async () => ({ data: [], total: 0, total_pages: 1 }) });
+      await pendingListings;
+      expect(fetchMock.mock.calls.filter(([url]) => url.includes('/opportunities/?'))).toHaveLength(2);
+    } finally {
+      stopScrapePolling();
+      vi.clearAllTimers();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('opportunity navigation', () => {
@@ -307,26 +396,71 @@ describe('opportunity navigation', () => {
   });
 });
 
+describe('URL-backed navigation', () => {
+  it('restores valid filters and preserves unrelated query parameters', () => {
+    window.history.replaceState({}, '', '/?type=job&field=STEM&location=Africa&search=climate&sort=closing&page=3&campaign=summer#results');
+    restoreStateFromUrl();
+
+    expect(state).toMatchObject({
+      type: 'job', field: 'STEM', location: 'Africa', search: 'climate', sort: 'closing', page: 3,
+    });
+    expect(searchInput.value).toBe('climate');
+    expect($('fieldFilter').value).toBe('STEM');
+    expect($('locationFilter').value).toBe('Africa');
+
+    const params = new URLSearchParams(window.location.search);
+    expect(params.get('campaign')).toBe('summer');
+    expect(params.get('page')).toBe('3');
+  });
+
+  it('ignores invalid filter values and page numbers', () => {
+    window.history.replaceState({}, '', '/?type=unknown&field=Other&location=Nowhere&sort=invalid&page=-2&campaign=kept');
+    restoreStateFromUrl();
+
+    expect(state).toMatchObject({ type: '', field: '', location: '', sort: 'newest', page: 1 });
+    expect(new URLSearchParams(window.location.search).get('campaign')).toBe('kept');
+    expect(new URLSearchParams(window.location.search).has('type')).toBe(false);
+  });
+});
+
 /* Runs last in this file deliberately: bindEvents() wires up every listener
    on the page (search, filters, save modal, pagination, ...) for real, the
    same way DOMContentLoaded does in production, so it must not run before
    earlier tests that assume nothing is bound yet. */
 describe('pagination click delegation (regression: CSP has no unsafe-inline)', () => {
-  it('clicking a rendered page button actually changes the page', () => {
+  beforeAll(() => bindEvents());
+
+  it('clicking a rendered page button actually changes the page', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       json: async () => ({ data: [], total: 30, total_pages: 3 }),
     });
-    bindEvents();
     state.page = 1;
     state.totalPages = 3;
     renderPagination(30);
+    expect(pagination.querySelector('.page-btn.active').getAttribute('aria-current')).toBe('page');
 
     const nextBtn = [...pagination.querySelectorAll('.page-btn')]
       .find(b => b.textContent.includes('Next'));
     window.scrollTo = vi.fn();
     nextBtn.click();
+    await Promise.resolve();
+    await Promise.resolve();
 
     expect(state.page).toBe(2);
+    expect(new URLSearchParams(window.location.search).get('page')).toBe('2');
+  });
+
+  it('restores filters when browser history changes', () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [], total: 24, total_pages: 2 }),
+    }));
+    window.history.replaceState({}, '', '/?type=job&field=STEM&search=history&page=2&campaign=back');
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    expect(state).toMatchObject({ type: 'job', field: 'STEM', search: 'history', page: 2 });
+    expect(new URLSearchParams(window.location.search).get('campaign')).toBe('back');
+    vi.unstubAllGlobals();
   });
 });

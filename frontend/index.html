@@ -4,8 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Global Opportunities — Scholarships, Fellowships, Grants & Jobs Worldwide</title>
-  <meta name="description" content="Scholarships, fellowships, grants, and jobs worldwide — plain-English summaries, real deadlines, refreshed automatically. Save listings and get weekly alerts, no account needed." />
-  <meta name="keywords" content="scholarships, fully funded scholarships, fellowships, research grants, international jobs, NGO jobs, study abroad, postgraduate scholarships, PhD scholarships, remote jobs, call for applications, global opportunities" />
+  <meta name="description" content="Find scholarships, fellowships, grants, and jobs worldwide. Search by field or location, compare deadlines, and verify details with the official source." />
   <meta name="author" content="Global Opportunities" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://globalopportunities.app/" />
@@ -14,22 +13,23 @@
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Global Opportunities" />
   <meta property="og:title" content="Global Opportunities — Scholarships, Fellowships, Grants & Jobs Worldwide" />
-  <meta property="og:description" content="Scholarships, fellowships, grants, and jobs worldwide — plain-English summaries and real deadlines. Save listings and get weekly alerts, no account needed." />
+  <meta property="og:description" content="Find scholarships, fellowships, grants, and jobs worldwide. Search by field or location, compare deadlines, and verify details with the official source." />
   <meta property="og:url" content="https://globalopportunities.app/" />
 
   <!-- Twitter / X card -->
   <meta name="twitter:card" content="summary" />
   <meta name="twitter:title" content="Global Opportunities — Scholarships, Fellowships, Grants & Jobs Worldwide" />
-  <meta name="twitter:description" content="Scholarships, fellowships, grants, and jobs worldwide — plain-English summaries and real deadlines." />
+  <meta name="twitter:description" content="Find scholarships, fellowships, grants, and jobs worldwide. Search by field or location, compare deadlines, and verify details with the official source." />
 
   <meta name="theme-color" content="#fafaf9" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='34' fill='none' stroke='%234f46e5' stroke-width='10' stroke-dasharray='172.1 41.5' stroke-linecap='round' transform='rotate(-55 50 50)'/%3E%3Ccircle cx='50' cy='16' r='7.5' fill='%234f46e5'/%3E%3C/svg%3E" />
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@600;700&display=swap" rel="stylesheet" />
   <!-- ?v= is bumped on each visual/behavioural release so returning
        visitors' browsers fetch the new assets instead of stale caches -->
-  <link rel="stylesheet" href="css/style.css?v=10" />
+  <link rel="stylesheet" href="css/style.css?v=13" />
 
   <script type="application/ld+json">
   {
@@ -41,14 +41,14 @@
   }
   </script>
 </head>
-<body>
+<body id="top">
 
   <a class="skip-link" href="#results">Skip to opportunities</a>
 
   <!-- ═══════════════════════════ HEADER ═══════════════════════════ -->
   <header class="header">
     <div class="container header-inner">
-      <a class="brand" href="/">
+      <a class="brand" href="/" aria-label="Global Opportunities home">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 100 100">
             <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="10"
@@ -60,6 +60,10 @@
         <span class="brand-name">Global Opportunities</span>
       </a>
 
+      <nav class="header-nav" aria-label="Main navigation">
+        <a class="header-browse" href="#results">Browse listings</a>
+      </nav>
+
       <div class="header-search">
         <svg class="search-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
           <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.5"/>
@@ -67,6 +71,7 @@
         </svg>
         <input id="searchInput" class="search-input" type="search"
                placeholder="Search by keyword, field, or location…"
+               aria-label="Search opportunities"
                role="combobox" aria-expanded="false" aria-controls="searchSuggestions"
                aria-autocomplete="list" autocomplete="off" />
         <button class="search-submit" id="searchBtn">Search</button>
@@ -74,7 +79,7 @@
       </div>
 
       <div class="header-actions">
-        <button class="btn-solid" id="scrapeBtn">Find new</button>
+        <button class="btn-solid" id="scrapeBtn">Find new listings</button>
       </div>
     </div>
   </header>
@@ -84,8 +89,8 @@
     <!-- ═══════════════════════════ PAGE HEAD ════════════════════════ -->
     <section class="page-head">
       <div class="container">
-        <h1 class="page-title">Open opportunities worldwide</h1>
-        <p class="page-sub">Scholarships, fellowships, grants, and jobs — plain-English summaries, real deadlines, refreshed automatically.</p>
+        <h1 class="page-title">Scholarships, fellowships, grants &amp; jobs worldwide</h1>
+        <p class="page-sub">Browse clear summaries by field or location, compare deadlines, and confirm eligibility with each opportunity’s official source.</p>
         <p class="page-meta" id="pageMeta"></p>
       </div>
     </section>
@@ -183,7 +188,7 @@
         <div class="rows" id="grid"></div>
 
         <!-- Pagination -->
-        <div class="pagination" id="pagination"></div>
+        <nav class="pagination" id="pagination" aria-label="Opportunity result pages"></nav>
       </section>
 
     </div>
@@ -206,6 +211,7 @@
       <h3>Save this opportunity</h3>
       <p>Just your email, no password. We'll send a link to manage everything you've saved.</p>
       <form id="saveForm" class="email-form">
+        <label class="visually-hidden" for="saveEmailInput">Email address</label>
         <input type="email" id="saveEmailInput" class="email-input" placeholder="you@example.com" required />
         <button type="submit" class="btn-solid">Save it</button>
       </form>
@@ -217,7 +223,11 @@
   <footer class="footer">
     <div class="container footer-inner">
       <span><strong>Global Opportunities</strong> — scholarships, fellowships, grants, and jobs worldwide. Free, no account required.</span>
-      <span class="footer-note">Every listing links to its official source — verify deadlines and eligibility there before applying.</span>
+      <span class="footer-note">Verify deadlines and eligibility with the official source before applying.</span>
+      <nav class="footer-nav" aria-label="Footer navigation">
+        <a href="#results">Browse listings</a>
+        <a href="#top">Back to top</a>
+      </nav>
       <span class="footer-note">Know a call for applications, scholarship, or job we're missing? Send it to
         <a href="mailto:hello@globalopportunities.app">hello@globalopportunities.app</a>
         <button type="button" class="copy-btn" id="copyEmailBtn" data-email="hello@globalopportunities.app" aria-label="Copy email address">
@@ -225,10 +235,13 @@
           <span class="copy-btn-label">Copy</span>
         </button>
       </span>
+      <p class="footer-attribution">This product uses the Grants.gov API but is not endorsed or certified by the U.S. Department of Health and Human Services.
+        <a href="https://grants.gov/api/terms-conditions" target="_blank" rel="noopener">Read Grants.gov API terms</a>
+      </p>
     </div>
   </footer>
 
   <script src="config.js"></script>
-  <script src="js/app.js?v=8"></script>
+  <script src="js/app.js?v=10"></script>
 </body>
 </html>

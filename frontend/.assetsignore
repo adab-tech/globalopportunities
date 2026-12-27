@@ -1,0 +1,13 @@
+# Only publish the site files listed below. Add new public assets here.
+*
+!index.html
+!admin.html
+!config.js
+!robots.txt
+!sitemap.xml
+!_headers
+!css/
+!css/style.css
+!js/
+!js/app.js
+!js/admin.js
